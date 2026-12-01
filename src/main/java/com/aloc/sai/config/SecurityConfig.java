@@ -44,7 +44,10 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**",
-                                "/ws/**"
+                                "/ws/**",
+                                // 수집기가 인증 없이 읽는다. 외부 노출은 Nginx에서 막는다.
+                                "/actuator/health",
+                                "/actuator/prometheus"
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

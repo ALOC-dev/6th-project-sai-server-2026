@@ -37,7 +37,8 @@ kakao:
   token-info-uri: https://kapi.kakao.com/v1/user/access_token_info
   user-info-uri: https://kapi.kakao.com/v2/user/me
 expo:
-  push-uri: https://exp.host/--/api/v2/push/send
+  # 부하 측정 때는 local 전용 가짜 푸시 서버(/api/v1/dev/expo-mock/push/send)로 바꾼다.
+  push-uri: ${EXPO_PUSH_URI:https://exp.host/--/api/v2/push/send}
 uos:
   api-base-url: https://wise.uos.ac.kr
   api-key: ${UOS_API_KEY}
@@ -56,3 +57,20 @@ aws:
   s3:
     bucket: ${AWS_S3_BUCKET}
 
+# 측정 기반: 수집기(Grafana Alloy)가 같은 서버에서 읽는다. 외부에서는 Nginx가 /actuator를 막는다.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      show-details: never
+  metrics:
+    distribution:
+      # p95·p99를 Prometheus에서 계산할 수 있게 히스토그램 버킷을 내보낸다.
+      percentiles-histogram:
+        http.server.requests: true
+        sai.push.send: true
+    tags:
+      application: ${spring.application.name}
