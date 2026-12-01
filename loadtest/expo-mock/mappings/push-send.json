@@ -1,0 +1,14 @@
+{
+  "id": "6a4e9a52-6f31-4c1e-9d0b-0b8b5b0f0001",
+  "name": "push-send-ok",
+  "request": {
+    "method": "POST",
+    "url": "/push/send"
+  },
+  "response": {
+    "status": 200,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "data": [ { "status": "ok", "id": "mock-ticket" } ] },
+    "delayDistribution": { "type": "lognormal", "median": 500, "sigma": 0.4 }
+  }
+}

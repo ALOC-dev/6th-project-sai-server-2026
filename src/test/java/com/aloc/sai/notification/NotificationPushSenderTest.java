@@ -8,6 +8,9 @@ import com.aloc.sai.friend.dto.FriendRequestAction;
 import com.aloc.sai.security.JwtTokenProvider;
 import com.aloc.sai.user.User;
 import com.aloc.sai.user.UserRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -76,6 +79,9 @@ class NotificationPushSenderTest {
 
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
+
+    @Autowired
+    private MeterRegistry meterRegistry;
 
     @MockitoBean
     private ExpoPushClient expoPushClient;
@@ -198,6 +204,55 @@ class NotificationPushSenderTest {
         notificationService.send(receiver, actor, NotificationType.POKE, null);
 
         assertThat(userDeviceRepository.findByPushToken(TOKEN_A)).isPresent();
+    }
+
+    @Test
+    void 발송_성공은_호출_시간과_기기별_ok_결과를_메트릭으로_남긴다() {
+        userDeviceService.register(receiver, TOKEN_A, DevicePlatform.IOS);
+        userDeviceService.register(receiver, TOKEN_B, DevicePlatform.ANDROID);
+        long sendsBefore = timerCount("FRIEND_REQUEST", "success");
+        double okBefore = ticketCount("FRIEND_REQUEST", "ok", "none");
+
+        notificationService.send(receiver, actor, NotificationType.FRIEND_REQUEST, 10L);
+
+        // Expo 호출은 기기 수와 관계없이 한 번, ticket은 기기마다 하나
+        assertThat(timerCount("FRIEND_REQUEST", "success")).isEqualTo(sendsBefore + 1);
+        assertThat(ticketCount("FRIEND_REQUEST", "ok", "none")).isEqualTo(okBefore + 2);
+    }
+
+    @Test
+    void Expo_호출이_실패하면_failure로_시간을_남긴다() {
+        userDeviceService.register(receiver, TOKEN_A, DevicePlatform.IOS);
+        given(expoPushClient.send(anyList())).willThrow(new ResourceAccessException("timeout"));
+        long failuresBefore = timerCount("POKE", "failure");
+
+        notificationService.send(receiver, actor, NotificationType.POKE, null);
+
+        assertThat(timerCount("POKE", "failure")).isEqualTo(failuresBefore + 1);
+    }
+
+    @Test
+    void 기기별_실패는_Expo_에러_이름으로_센다() {
+        userDeviceService.register(receiver, TOKEN_A, DevicePlatform.IOS);
+        given(expoPushClient.send(anyList())).willReturn(List.of(new ExpoPushClient.Ticket(
+                "error", null, "not registered", new ExpoPushClient.Details("DeviceNotRegistered"))));
+        double errorsBefore = ticketCount("POKE", "error", "DeviceNotRegistered");
+
+        notificationService.send(receiver, actor, NotificationType.POKE, null);
+
+        assertThat(ticketCount("POKE", "error", "DeviceNotRegistered")).isEqualTo(errorsBefore + 1);
+    }
+
+    private long timerCount(String type, String outcome) {
+        Timer timer = meterRegistry.find(NotificationPushSender.SEND_TIMER)
+                .tag("type", type).tag("outcome", outcome).timer();
+        return timer == null ? 0 : timer.count();
+    }
+
+    private double ticketCount(String type, String result, String error) {
+        Counter counter = meterRegistry.find(NotificationPushSender.TICKET_COUNTER)
+                .tag("type", type).tag("result", result).tag("error", error).counter();
+        return counter == null ? 0 : counter.count();
     }
 
     private List<ExpoPushClient.Message> sentMessages() {

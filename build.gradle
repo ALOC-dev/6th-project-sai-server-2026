@@ -52,6 +52,12 @@ dependencies {
 	//websocket/stomp
 	implementation 'org.springframework.boot:spring-boot-starter-websocket'
 
+	// 측정: HTTP·JVM·HikariCP 지표와 커스텀 메트릭을 /actuator/prometheus로 노출
+	implementation 'org.springframework.boot:spring-boot-starter-actuator'
+	runtimeOnly 'io.micrometer:micrometer-registry-prometheus'
+	// 요청당 SQL 개수 측정. DB_URL을 jdbc:p6spy:mysql://... 로 바꿀 때만 동작한다(기본은 꺼짐).
+	runtimeOnly 'p6spy:p6spy:3.9.1'
+
 	// S3 (프로필 이미지)
 	implementation platform('software.amazon.awssdk:bom:2.31.50')
 	implementation 'software.amazon.awssdk:s3'

@@ -1,0 +1,18 @@
+# 부하 측정용 가짜 Expo Push 서버 (WireMock).
+# 앱과 다른 프로세스라, 지연 중에도 앱의 Tomcat 스레드를 쓰지 않는다.
+# 실행: docker compose up -d   →  앱은 EXPO_PUSH_URI=http://localhost:8089/push/send 로 띄운다.
+services:
+  expo-mock:
+    image: wiremock/wiremock:3.9.1
+    ports:
+      - "8089:8080"
+    volumes:
+      - ./mappings:/home/wiremock/mappings
+    command:
+      # 지연 중 요청 스레드를 붙잡지 않는다. 끄면 초당 수십 건에서 가짜 서버가 먼저 막힌다.
+      - --async-response-enabled=true
+      - --async-response-threads=50
+      - --container-threads=200
+      # 부하 중 요청 기록이 메모리에 쌓이지 않게 한다.
+      - --no-request-journal
+      - --disable-banner

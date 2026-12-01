@@ -1,6 +1,9 @@
 package com.aloc.sai.notification;
 
 import com.aloc.sai.user.UserService;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -22,10 +25,14 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class NotificationPushSender {
     static final String TITLE = "사이";
+    // 측정 지표. 고도화(비동기 전환) 전후를 같은 이름으로 비교한다. 태그에 사용자 ID 같은 값은 넣지 않는다.
+    static final String SEND_TIMER = "sai.push.send";
+    static final String TICKET_COUNTER = "sai.push.tickets";
 
     private final UserDeviceRepository userDeviceRepository;
     private final UserService userService;
     private final ExpoPushClient expoPushClient;
+    private final MeterRegistry meterRegistry;
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void onNotificationCreated(NotificationCreatedEvent event) {
@@ -52,15 +59,45 @@ public class NotificationPushSender {
                 .map(token -> new ExpoPushClient.Message(token, TITLE, body, data))
                 .toList();
 
-        List<ExpoPushClient.Ticket> tickets = expoPushClient.send(messages);
+        List<ExpoPushClient.Ticket> tickets = sendTimed(event.notificationType(), messages);
         for (int i = 0; i < tickets.size(); i++) {
             ExpoPushClient.Ticket ticket = tickets.get(i);
+            countTicket(event.notificationType(), ticket);
             if (!ticket.isOk()) {
                 // 토큰 원문은 남기지 않는다. 같은 토큰이 반복 실패하는지는 끝 6자리로 구분한다.
                 log.warn("푸시 기기 발송 실패: notificationId={}, token=...{}, error={}, message={}",
                         event.notificationId(), tail(messages.get(i).to()), ticket.error(), ticket.message());
             }
         }
+    }
+
+    // Expo 호출 한 번의 소요 시간. HTTP 자체가 실패(타임아웃·5xx)하면 outcome=failure로 남기고 예외는 그대로 던진다.
+    private List<ExpoPushClient.Ticket> sendTimed(NotificationType type, List<ExpoPushClient.Message> messages) {
+        Timer.Sample sample = Timer.start(meterRegistry);
+        String outcome = "failure";
+        try {
+            List<ExpoPushClient.Ticket> tickets = expoPushClient.send(messages);
+            outcome = "success";
+            return tickets;
+        } finally {
+            sample.stop(Timer.builder(SEND_TIMER)
+                    .description("Expo 푸시 API 호출 시간")
+                    .tag("type", type.name())
+                    .tag("outcome", outcome)
+                    .register(meterRegistry));
+        }
+    }
+
+    // 기기별 결과. 실패면 Expo가 준 에러 이름(예: DeviceNotRegistered)을 태그로 남긴다.
+    private void countTicket(NotificationType type, ExpoPushClient.Ticket ticket) {
+        String error = ticket.isOk() ? "none" : (ticket.error() == null ? "unknown" : ticket.error());
+        Counter.builder(TICKET_COUNTER)
+                .description("Expo 푸시 기기별 발송 결과")
+                .tag("type", type.name())
+                .tag("result", ticket.isOk() ? "ok" : "error")
+                .tag("error", error)
+                .register(meterRegistry)
+                .increment();
     }
 
     static String body(NotificationType type, String actorNickname) {
