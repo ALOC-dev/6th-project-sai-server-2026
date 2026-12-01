@@ -1,0 +1,14 @@
+{
+  "id": "6a4e9a52-6f31-4c1e-9d0b-0b8b5b0f0503",
+  "name": "push-send-outage",
+  "priority": 1,
+  "request": {
+    "method": "POST",
+    "url": "/push/send"
+  },
+  "response": {
+    "status": 503,
+    "headers": { "Content-Type": "application/json" },
+    "jsonBody": { "errors": [ { "code": "UNAVAILABLE", "message": "mock outage" } ] }
+  }
+}
