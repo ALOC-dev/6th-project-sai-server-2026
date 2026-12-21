@@ -30,7 +30,7 @@ com.aloc.sai
 ├── config/             # Security, Swagger, Scheduling, WebSocket 설정
 ├── security/           # JWT 필터·프로바이더, @LoginUserId
 ├── dev/                # local 프로필 전용 (테스트 토큰 발급)
-├── auth/               # 로그인·토큰 (+ kakao/, dto/)
+├── auth/               # 로그인·토큰 (+ kakao/, apple/, dto/)
 ├── user/               # 회원
 ├── friend/             # 친구 (+ dto/)
 ├── course/             # 학교 과목·건물 카탈로그와 학교 API 동기화, 학기·요일 공용 타입 (+ dto/)
