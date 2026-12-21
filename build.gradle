@@ -65,4 +65,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 운영과 같이 테스트 JVM도 처음부터 KST로 띄운다. 테스트 도중 시간대가 바뀌면 그 전에 초기화된 DB 연결 등과 시간이 어긋난다.
+	systemProperty 'user.timezone', 'Asia/Seoul'
 }
