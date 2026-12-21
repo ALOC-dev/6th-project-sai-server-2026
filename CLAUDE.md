@@ -7,7 +7,7 @@
 ## 프로젝트 개요
 - 서비스: 공강 시간이 겹치는 친구를 찾고 활동을 추천하는 앱 '사이'
 - 스택: Java 21 / Spring Boot 4.1.1 / Spring Data JPA / MySQL
-- 인증: Spring Security + JWT(jjwt), 카카오 로그인
+- 인증: Spring Security + JWT(jjwt), 카카오·애플 로그인
 - API 문서: springdoc Swagger UI (`/swagger-ui.html`)
 - 클라이언트: React Native(Expo)
 - API 명세의 기준은 [노션 API 명세서](https://app.notion.com/p/API-40931c4f7fe780848a56c6dbf93a87c2)입니다.
@@ -19,7 +19,7 @@
 ./gradlew test --tests "*UserUpdateTest"   # 특정 테스트
 ./gradlew bootRun --args='--spring.profiles.active=local'   # 로컬 실행
 ```
-- 로컬 실행 시 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`을 주입합니다. `JWT_SECRET`은 Base64 인코딩된 값이며 디코딩 후 32바이트 이상이어야 합니다. 값은 `.env`에 두며 저장소에 올리지 않습니다.
+- 로컬 실행 시 환경 변수 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`을 주입합니다. `JWT_SECRET`은 Base64 인코딩된 값이며 디코딩 후 32바이트 이상이어야 합니다. 애플 로그인용 `APPLE_CLIENT_ID`(Bundle ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY`(.p8 내용), `APPLE_TOKEN_ENCRYPTION_KEY`(Base64, 32바이트)도 필요합니다. 값은 `.env`에 두며 저장소에 올리지 않습니다.
 - 테스트는 `@ActiveProfiles("test")` + H2 인메모리(MySQL 모드)를 사용하므로 DB가 필요 없습니다.
 - `local` 프로필에서만 개발용 토큰 발급 API(`dev/`)가 활성화됩니다.
 
@@ -70,7 +70,9 @@ com.aloc.sai
   - 리프레시 토큰은 SHA-256 해시로만 저장합니다. 토큰 원문을 DB에 저장하거나 로그에 남기지 않습니다.
   - 재발급 시 기존 리프레시 토큰을 삭제하고 새 토큰을 발급합니다(회전). 이미 사용·폐기된 토큰은 401입니다.
   - 만료된 리프레시 토큰은 매일 04시(KST) 스케줄러가 정리합니다.
+  - 애플 identityToken은 애플 공개키로 서명·`iss`·`aud`(Bundle ID)·`exp`를 검증합니다. 로그인 때 인가 코드를 교환해 받은 애플 refresh token은 탈퇴 시 revoke에 쓰므로 해시가 아닌 AES-GCM 암호화로 저장하고, revoke는 탈퇴 커밋 후에 하며 실패해도 탈퇴를 되돌리지 않습니다.
 - **회원**
+  - 소셜 계정은 `(provider, providerId)`로 식별하며 이 조합은 유일합니다. 카카오는 회원번호, 애플은 identityToken의 `sub`입니다.
   - 닉네임은 앞뒤 공백 제거 후 1~20자(코드 포인트 기준)이며 전체에서 유일합니다. 중복 확인과 수정은 같은 정규화 규칙을 씁니다.
   - 친구 코드는 가입 시 8자로 생성되며 유일하고 변경할 수 없습니다.
   - 초기 설정 완료는 학번과 학과가 모두 있는 상태입니다. 초기 설정 전에는 둘을 함께 받아야 합니다.
