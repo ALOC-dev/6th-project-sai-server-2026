@@ -171,6 +171,20 @@ class AppleClientTest {
         server.verify();
     }
 
+    @Test
+    void PEM_형식인데_잘못된_private_key면_기동할_때_실패한다() {
+        assertThatThrownBy(() -> new AppleClient(RestClient.builder(), KEYS_URI, TOKEN_URI, REVOKE_URI,
+                CLIENT_ID, "TEAM123456", "KEY1234567",
+                "-----BEGIN PRIVATE KEY-----\\nbm90LWEta2V5\\n-----END PRIVATE KEY-----"))
+                .isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void 키_발급_전_임시값이면_기동은_된다() {
+        new AppleClient(RestClient.builder(), KEYS_URI, TOKEN_URI, REVOKE_URI,
+                CLIENT_ID, "TEAM123456", "KEY1234567", "dummy");
+    }
+
     private void assertUnauthorized(String identityToken) {
         assertThatThrownBy(() -> appleClient.verify(identityToken))
                 .isInstanceOfSatisfying(ApiException.class,

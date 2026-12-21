@@ -56,10 +56,13 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "유효하지 않은 애플 토큰입니다.");
         }
 
+        String encryptedAppleRefreshToken = appleTokenCipher.encrypt(appleTokens.refreshToken());
         SocialUserResult result = userService.findOrRegisterSocialUser(
-                AuthProvider.APPLE, identity.sub(), request.fullName(), null);
-        userService.replaceAppleRefreshToken(
-                result.user().getUserId(), appleTokenCipher.encrypt(appleTokens.refreshToken()));
+                AuthProvider.APPLE, identity.sub(), request.fullName(), null, encryptedAppleRefreshToken);
+        // 신규 가입이면 이미 함께 저장됐다. 기존 회원은 새로 받은 토큰으로 바꾼다.
+        if (!result.newUser()) {
+            userService.replaceAppleRefreshToken(result.user().getUserId(), encryptedAppleRefreshToken);
+        }
 
         return issueTokens(result.user(), result.newUser());
     }

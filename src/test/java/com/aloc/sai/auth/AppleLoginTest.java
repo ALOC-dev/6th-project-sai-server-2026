@@ -16,12 +16,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import com.aloc.sai.user.AuthProvider;
 import com.aloc.sai.user.User;
 import com.aloc.sai.user.UserRepository;
+import com.aloc.sai.user.UserService;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.matchesPattern;
@@ -57,6 +59,9 @@ class AppleLoginTest {
     @MockitoBean
     private AppleClient appleClient;
 
+    @MockitoSpyBean
+    private UserService userService;
+
     @BeforeEach
     void setUp() {
         refreshTokenRepository.deleteAll();
@@ -82,6 +87,14 @@ class AppleLoginTest {
         assertThat(user.getAppleRefreshToken()).doesNotContain("apple-refresh-1");
         assertThat(appleTokenCipher.decrypt(user.getAppleRefreshToken())).isEqualTo("apple-refresh-1");
         assertThat(refreshTokenRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void 신규_가입이면_애플_토큰을_사용자와_한_번에_저장한다() throws Exception {
+        login("id-token", "code-1", null).andExpect(status().isOk());
+
+        verify(userService, never()).replaceAppleRefreshToken(org.mockito.ArgumentMatchers.anyLong(), anyString());
+        assertThat(appleTokenCipher.decrypt(appleUser().getAppleRefreshToken())).isEqualTo("apple-refresh-1");
     }
 
     @Test

@@ -67,6 +67,11 @@ public class AppleClient {
         this.teamId = teamId;
         this.keyId = keyId;
         this.privateKeyPem = privateKeyPem;
+        // 실제 .p8 키가 들어왔으면 기동 시 한 번 파싱해, 잘못된 키를 첫 로그인·탈퇴 전에 알 수 있게 한다.
+        // 키 발급 전 로컬·테스트용 임시값(PEM 형식이 아닌 값)은 건너뛴다.
+        if (privateKeyPem.contains("BEGIN PRIVATE KEY")) {
+            privateKey();
+        }
     }
 
     // 서명(애플 공개키)·iss·aud(우리 앱)·exp를 검증한다.

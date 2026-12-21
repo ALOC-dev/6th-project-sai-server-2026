@@ -53,6 +53,13 @@ public class UserService {
     // 트랜잭션을 걸지 않는다. 동시 가입으로 저장이 실패해도 롤백 전용 상태가 되지 않고 바로 다시 조회할 수 있게 하기 위해서다.
     public SocialUserResult findOrRegisterSocialUser(
             AuthProvider provider, String providerId, String name, String profileImageUrl) {
+        return findOrRegisterSocialUser(provider, providerId, name, profileImageUrl, null);
+    }
+
+    // 애플 가입은 애플 refresh token(암호화된 값)을 사용자와 한 번에 저장한다.
+    // 가입과 토큰 저장 사이에 실패해 토큰 없는 애플 사용자가 생기지 않게 하기 위해서다.
+    public SocialUserResult findOrRegisterSocialUser(AuthProvider provider, String providerId, String name,
+                                                     String profileImageUrl, String encryptedAppleRefreshToken) {
         Optional<User> existingUser = userRepository.findByProviderAndProviderId(provider, providerId);
         if (existingUser.isPresent()) {
             return new SocialUserResult(existingUser.get(), false);
@@ -60,6 +67,7 @@ public class UserService {
 
         try {
             User user = new User(provider, providerId, generateNickname(name), profileImageUrl, generateFriendCode());
+            user.replaceAppleRefreshToken(encryptedAppleRefreshToken);
             return new SocialUserResult(userRepository.saveAndFlush(user), true);
         } catch (DataIntegrityViolationException e) {
             User concurrentlyRegisteredUser = userRepository.findByProviderAndProviderId(provider, providerId)
