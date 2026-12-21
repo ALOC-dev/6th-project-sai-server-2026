@@ -1,8 +1,9 @@
 package com.aloc.sai.user;
 
 import com.aloc.sai.auth.RefreshTokenRepository;
+import com.aloc.sai.auth.apple.AppleTokenRevoker;
 import com.aloc.sai.common.exception.ApiException;
-import com.aloc.sai.user.dto.KakaoUserResult;
+import com.aloc.sai.user.dto.SocialUserResult;
 import com.aloc.sai.user.dto.NicknameCheckResponse;
 import com.aloc.sai.user.dto.UserProfileResponse;
 import com.aloc.sai.user.dto.UserUpdateRequest;
@@ -43,21 +44,42 @@ public class UserService {
     private final ApplicationEventPublisher eventPublisher;
     private final ProfileImageStorage profileImageStorage;
     private final TransactionTemplate transactionTemplate;
+    private final AppleTokenRevoker appleTokenRevoker;
+
+    public SocialUserResult findOrRegisterKakaoUser(Long kakaoId, String kakaoName, String profileImageUrl) {
+        return findOrRegisterSocialUser(AuthProvider.KAKAO, String.valueOf(kakaoId), kakaoName, profileImageUrl);
+    }
 
     // 트랜잭션을 걸지 않는다. 동시 가입으로 저장이 실패해도 롤백 전용 상태가 되지 않고 바로 다시 조회할 수 있게 하기 위해서다.
-    public KakaoUserResult findOrRegisterKakaoUser(Long kakaoId, String kakaoName, String profileImageUrl) {
-        Optional<User> existingUser = userRepository.findByKakaoId(kakaoId);
+    public SocialUserResult findOrRegisterSocialUser(
+            AuthProvider provider, String providerId, String name, String profileImageUrl) {
+        return findOrRegisterSocialUser(provider, providerId, name, profileImageUrl, null);
+    }
+
+    // 애플 가입은 애플 refresh token(암호화된 값)을 사용자와 한 번에 저장한다.
+    // 가입과 토큰 저장 사이에 실패해 토큰 없는 애플 사용자가 생기지 않게 하기 위해서다.
+    public SocialUserResult findOrRegisterSocialUser(AuthProvider provider, String providerId, String name,
+                                                     String profileImageUrl, String encryptedAppleRefreshToken) {
+        Optional<User> existingUser = userRepository.findByProviderAndProviderId(provider, providerId);
         if (existingUser.isPresent()) {
-            return new KakaoUserResult(existingUser.get(), false);
+            return new SocialUserResult(existingUser.get(), false);
         }
 
         try {
-            User user = new User(kakaoId, generateNickname(kakaoName), profileImageUrl, generateFriendCode());
-            return new KakaoUserResult(userRepository.saveAndFlush(user), true);
+            User user = new User(provider, providerId, generateNickname(name), profileImageUrl, generateFriendCode());
+            user.replaceAppleRefreshToken(encryptedAppleRefreshToken);
+            return new SocialUserResult(userRepository.saveAndFlush(user), true);
         } catch (DataIntegrityViolationException e) {
-            User concurrentlyRegisteredUser = userRepository.findByKakaoId(kakaoId).orElseThrow(() -> e);
-            return new KakaoUserResult(concurrentlyRegisteredUser, false);
+            User concurrentlyRegisteredUser = userRepository.findByProviderAndProviderId(provider, providerId)
+                    .orElseThrow(() -> e);
+            return new SocialUserResult(concurrentlyRegisteredUser, false);
         }
+    }
+
+    // 애플 로그인마다 새로 받은 애플 refresh token(암호화된 값)으로 바꾼다.
+    @Transactional
+    public void replaceAppleRefreshToken(Long userId, String encryptedAppleRefreshToken) {
+        findUser(userId).replaceAppleRefreshToken(encryptedAppleRefreshToken);
     }
 
     @Transactional(readOnly = true)
@@ -121,14 +143,19 @@ public class UserService {
         // 프로필 이미지 변경과 겹쳐도 지울 이미지 URL을 놓치지 않도록 잠그고 읽는다.
         User user = findUserForUpdate(userId);
         String profileImageUrl = user.getProfileImageUrl();
+        String appleRefreshToken = user.getAppleRefreshToken();
         refreshTokenRepository.deleteByUserId(userId);
         eventPublisher.publishEvent(new UserWithdrawEvent(userId));
         userRepository.delete(user);
 
-        // 탈퇴가 롤백되면 이미지가 남아 있어야 하므로 커밋 후에 지운다.
+        // 탈퇴가 롤백되면 이미지와 애플 연동이 남아 있어야 하므로 커밋 후에 지운다.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
+                // 애플 사용자면 애플 연동도 해제한다. 실패해도 탈퇴는 유지한다.
+                if (appleRefreshToken != null) {
+                    appleTokenRevoker.revokeQuietly(userId, appleRefreshToken);
+                }
                 profileImageStorage.delete(profileImageUrl);
             }
         });

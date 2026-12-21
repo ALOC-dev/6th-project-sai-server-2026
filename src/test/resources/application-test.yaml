@@ -25,3 +25,13 @@ aws:
 ai:
   base-url: http://localhost:1
   internal-api-key: test-internal-key
+# 애플 API는 테스트에서 부르지 않는다. 클라이언트 테스트는 MockRestServiceServer, 로그인 테스트는 AppleClient 목을 쓴다.
+apple:
+  client-id: com.aloc.sai.test
+  team-id: TESTTEAM00
+  key-id: TESTKEY000
+  private-key: test-private-key
+  token-encryption-key: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
+  keys-uri: http://localhost:1/auth/keys
+  token-uri: http://localhost:1/auth/token
+  revoke-uri: http://localhost:1/auth/revoke
