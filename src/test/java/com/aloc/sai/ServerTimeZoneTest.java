@@ -5,9 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.ZoneId;
 import java.util.TimeZone;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.parallel.Isolated;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 
+// JVM 전역 기본 시간대를 바꿨다 복원하므로, 병렬 실행 시 다른 테스트와 동시에 돌지 않게 한다.
+@Isolated
 @SpringBootTest
 @ActiveProfiles("test")
 class ServerTimeZoneTest {
