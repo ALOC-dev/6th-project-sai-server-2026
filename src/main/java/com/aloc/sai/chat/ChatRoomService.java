@@ -5,6 +5,8 @@ import com.aloc.sai.chat.dto.*;
 import com.aloc.sai.common.exception.ApiException;
 import com.aloc.sai.appointment.Appointment;
 import com.aloc.sai.friend.FriendService;
+import com.aloc.sai.notification.NotificationService;
+import com.aloc.sai.notification.NotificationType;
 import com.aloc.sai.user.User;
 import com.aloc.sai.user.UserService;
 import com.aloc.sai.user.UserWithdrawEvent;
@@ -37,6 +39,7 @@ public class ChatRoomService {
     private final AppointmentService appointmentService;
     private final FriendService friendService;
     private final ChatMessageService chatMessageService;
+    private final NotificationService notificationService;
 
     //채팅방 생성
     @Transactional
@@ -114,9 +117,16 @@ public class ChatRoomService {
                 ? appointmentService.createRecruiting(room, me, req.maxMembers(), req.departAt())
                 : null;
 
-        //TODO:초대 알림구현
+        notifyInvited(room, userId, inviteeIds);
 
         return new CreateChatRoomResult(ChatRoomResponse.of(room,members,appointment),true);
+    }
+
+    //초대받은 사람에게 알림. 같은 트랜잭션에 기록을 남기고 푸시는 커밋 후 나간다(롤백되면 둘 다 없음)
+    private void notifyInvited(ChatRoom room, Long inviterId, List<Long> inviteeIds){
+        for (Long inviteeId : inviteeIds) {
+            notificationService.send(inviteeId, inviterId, NotificationType.CHAT_INVITE, room.getChatRoomId());
+        }
     }
 
     private ApiException badRequest(String message){
@@ -366,6 +376,8 @@ public class ChatRoomService {
             for(User u:newUsers){
                 chatMessageService.postSystem(privateRoom,u.getNickname()+"님이 들어왔습니다.");
             }
+            //기존 1:1 상대는 초대받은 게 아니므로 새로 초대한 친구에게만 알린다
+            notifyInvited(privateRoom, userId, newIds);
 
             return new ChatInviteResponse(privateRoom.getChatRoomId(), true, ChatRoomType.PRIVATE,
                     newIds, members.size());
@@ -386,6 +398,7 @@ public class ChatRoomService {
         for (User u:newUsers){
             chatMessageService.postSystem(room,u.getNickname()+"님이 들어왔습니다.");
         }
+        notifyInvited(room, userId, newIds);
 
         return new ChatInviteResponse(room.getChatRoomId(),false,room.getType(),
                 newIds, memberIds.size()+newUsers.size());

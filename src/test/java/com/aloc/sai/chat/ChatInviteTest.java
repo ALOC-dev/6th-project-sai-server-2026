@@ -10,7 +10,9 @@ import com.aloc.sai.friend.FriendRequestRepository;
 import com.aloc.sai.friend.FriendService;
 import com.aloc.sai.friend.FriendshipRepository;
 import com.aloc.sai.friend.dto.FriendRequestAction;
+import com.aloc.sai.notification.Notification;
 import com.aloc.sai.notification.NotificationRepository;
+import com.aloc.sai.notification.NotificationType;
 import com.aloc.sai.user.User;
 import com.aloc.sai.user.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -24,6 +26,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -117,6 +120,73 @@ class ChatInviteTest {
         assertThatThrownBy(() -> chatRoomService.inviteFriends(idA, directId, new ChatInviteRequest(List.of(idB))))
                 .isInstanceOfSatisfying(ApiException.class,
                         e -> assertThat(e.getStatus().value()).isEqualTo(400));
+    }
+
+    @Test
+    void 채팅방을_만들면_초대한_친구들에게_초대_알림을_보낸다() {
+        Long roomId = chatRoomService.chatRoomcreate(idA,
+                        new CreateChatRoomRequest(ChatRoomType.PRIVATE, "약속", null, null, List.of(idB, idC)))
+                .room().chatRoomId();
+
+        assertThat(chatInviteNotifications())
+                .extracting(n -> n.getReceiver().getUserId(), n -> n.getActor().getUserId(), Notification::getReferenceId)
+                .containsExactlyInAnyOrder(tuple(idB, idA, roomId), tuple(idC, idA, roomId));
+    }
+
+    @Test
+    void 일대일_방을_만들면_상대에게_초대_알림을_보낸다() {
+        Long directId = createDirect(idA, idB);
+
+        assertThat(chatInviteNotifications())
+                .extracting(n -> n.getReceiver().getUserId(), Notification::getReferenceId)
+                .containsExactly(tuple(idB, directId));
+    }
+
+    @Test
+    void 이미_있는_일대일_방을_돌려주면_알림을_다시_보내지_않는다() {
+        createDirect(idA, idB);
+        createDirect(idA, idB);
+
+        assertThat(chatInviteNotifications()).hasSize(1);
+    }
+
+    @Test
+    void 일대일_방에서_초대하면_새로_초대한_친구에게만_새_방으로_알림을_보낸다() {
+        Long directId = createDirect(idA, idB);
+
+        Long privateId = chatRoomService.inviteFriends(idA, directId, new ChatInviteRequest(List.of(idC))).chatRoomId();
+
+        assertThat(chatInviteNotifications())
+                .extracting(n -> n.getReceiver().getUserId(), Notification::getReferenceId)
+                .containsExactlyInAnyOrder(tuple(idB, directId), tuple(idC, privateId));
+    }
+
+    @Test
+    void 기존_방에_초대하면_새로_들어온_사람에게만_알림을_보낸다() {
+        Long roomId = chatRoomService.chatRoomcreate(idA,
+                        new CreateChatRoomRequest(ChatRoomType.PRIVATE, "약속", null, null, List.of(idB)))
+                .room().chatRoomId();
+
+        chatRoomService.inviteFriends(idA, roomId, new ChatInviteRequest(List.of(idB, idC)));
+
+        assertThat(chatInviteNotifications())
+                .extracting(n -> n.getReceiver().getUserId())
+                .containsExactlyInAnyOrder(idB, idC);
+    }
+
+    @Test
+    void 초대가_실패하면_초대_알림을_남기지_않는다() {
+        Long directId = createDirect(idA, idB);
+
+        assertThatThrownBy(() -> chatRoomService.inviteFriends(idA, directId, new ChatInviteRequest(List.of(idC, idD))))
+                .isInstanceOf(ApiException.class);
+        assertThat(chatInviteNotifications()).hasSize(1);
+    }
+
+    private List<Notification> chatInviteNotifications() {
+        return notificationRepository.findAll().stream()
+                .filter(n -> n.getNotificationType() == NotificationType.CHAT_INVITE)
+                .toList();
     }
 
     private Long createDirect(Long me, Long other) {
