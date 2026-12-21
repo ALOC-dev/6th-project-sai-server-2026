@@ -1,5 +1,6 @@
 package com.aloc.sai.user.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -19,6 +20,8 @@ public record UserUpdateRequest(
 
         Boolean marketingAgreed
 ) {
+    // 요청 필드가 아니라 검사용 메서드라 스웨거 스키마에 empty로 나오지 않게 한다.
+    @JsonIgnore
     public boolean isEmpty() {
         return nickname == null && studentId == null && department == null
                 && statusMessage == null && marketingAgreed == null;
