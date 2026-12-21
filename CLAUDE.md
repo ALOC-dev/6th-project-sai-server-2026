@@ -40,7 +40,8 @@ com.aloc.sai
 ├── chat/               # 채팅 (+ dto/)
 └── appointment/        # 약속
 ```
-- 도메인 패키지 바로 아래에 Controller·Service·Repository·Entity를 두고, 하위 패키지는 `dto/`만 둡니다.
+- 도메인 패키지 바로 아래에 Controller·Service·Repository·Entity를 두고, 하위 패키지는 `dto/`와 `docs/`만 둡니다.
+- 스웨거 문서 어노테이션(`@Tag`·`@Operation`·`@ApiResponses` 등)은 Controller에 직접 붙이지 않고 `docs/`의 `{Controller명}Docs` 인터페이스에 두며, Controller가 이를 구현합니다. 매핑·바인딩 어노테이션(`@GetMapping`·`@RequestParam`·`@Valid`·`@LoginUserId` 등)은 Controller에만 둡니다.
 - 새 도메인도 같은 방식으로 `com.aloc.sai.{도메인}`에 만듭니다.
 
 ## 도메인과 담당자
