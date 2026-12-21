@@ -36,6 +36,18 @@ kakao:
   app-id: 1635056
   token-info-uri: https://kapi.kakao.com/v1/user/access_token_info
   user-info-uri: https://kapi.kakao.com/v2/user/me
+apple:
+  # 애플 로그인. client-id는 iOS 앱 Bundle ID이며 identityToken의 aud와 비교한다.
+  client-id: ${APPLE_CLIENT_ID}
+  team-id: ${APPLE_TEAM_ID}
+  key-id: ${APPLE_KEY_ID}
+  # Sign in with Apple .p8 키 내용. 줄바꿈은 \n으로 넣어도 된다.
+  private-key: ${APPLE_PRIVATE_KEY}
+  # 애플 refresh token 암호화용 AES 키(Base64, 32바이트)
+  token-encryption-key: ${APPLE_TOKEN_ENCRYPTION_KEY}
+  keys-uri: https://appleid.apple.com/auth/keys
+  token-uri: https://appleid.apple.com/auth/token
+  revoke-uri: https://appleid.apple.com/auth/revoke
 expo:
   # 부하 측정 때는 가짜 푸시 서버(loadtest/expo-mock, WireMock) 주소로 바꾼다.
   push-uri: ${EXPO_PUSH_URI:https://exp.host/--/api/v2/push/send}

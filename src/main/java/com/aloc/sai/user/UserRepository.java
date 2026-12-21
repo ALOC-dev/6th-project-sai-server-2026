@@ -9,7 +9,11 @@ import org.springframework.data.repository.query.Param;
 import java.util.Optional;
 
 public interface UserRepository extends JpaRepository<User, Long> {
-    Optional<User> findByKakaoId(Long kakaoId);
+    Optional<User> findByProviderAndProviderId(AuthProvider provider, String providerId);
+
+    default Optional<User> findByKakaoId(Long kakaoId) {
+        return findByProviderAndProviderId(AuthProvider.KAKAO, String.valueOf(kakaoId));
+    }
 
     // 프로필 이미지 변경·탈퇴가 동시에 와도 이전 이미지 URL을 차례로 읽도록 행을 잠근다.
     @Lock(LockModeType.PESSIMISTIC_WRITE)

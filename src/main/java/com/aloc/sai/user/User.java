@@ -2,10 +2,13 @@ package com.aloc.sai.user;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -14,7 +17,8 @@ import org.hibernate.annotations.CreationTimestamp;
 import java.time.LocalDateTime;
 
 @Entity
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = @UniqueConstraint(
+        name = "uk_users_provider", columnNames = {"provider", "provider_id"}))
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class User {
@@ -22,8 +26,17 @@ public class User {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long userId;
 
-    @Column(nullable = false, unique = true)
-    private Long kakaoId;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10, updatable = false)
+    private AuthProvider provider;
+
+    // 카카오는 회원번호, 애플은 identityToken의 sub
+    @Column(nullable = false, updatable = false)
+    private String providerId;
+
+    // 탈퇴 시 애플 연동 해제(revoke)에 쓰는 애플 refresh token. 암호화해 저장하며 애플 사용자만 있다.
+    @Column(length = 1000)
+    private String appleRefreshToken;
 
     @Column(nullable = false, unique = true, length = 20)
     private String nickname;
@@ -53,11 +66,21 @@ public class User {
 
     private LocalDateTime marketingAgreedAt;
 
-    public User(Long kakaoId, String nickname, String profileImageUrl, String friendCode) {
-        this.kakaoId = kakaoId;
+    public User(AuthProvider provider, String providerId, String nickname, String profileImageUrl, String friendCode) {
+        this.provider = provider;
+        this.providerId = providerId;
         this.nickname = nickname;
         this.profileImageUrl = profileImageUrl;
         this.friendCode = friendCode;
+    }
+
+    // 카카오 사용자를 만드는 편의 생성자
+    public User(Long kakaoId, String nickname, String profileImageUrl, String friendCode) {
+        this(AuthProvider.KAKAO, String.valueOf(kakaoId), nickname, profileImageUrl, friendCode);
+    }
+
+    public void replaceAppleRefreshToken(String encryptedAppleRefreshToken) {
+        this.appleRefreshToken = encryptedAppleRefreshToken;
     }
 
     public boolean isProfileCompleted() {

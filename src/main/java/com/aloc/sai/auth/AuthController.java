@@ -1,6 +1,7 @@
 package com.aloc.sai.auth;
 
 import com.aloc.sai.auth.docs.AuthControllerDocs;
+import com.aloc.sai.auth.dto.AppleLoginRequest;
 import com.aloc.sai.auth.dto.KakaoLoginRequest;
 import com.aloc.sai.auth.dto.KakaoLoginResponse;
 import com.aloc.sai.auth.dto.LogoutRequest;
@@ -26,6 +27,12 @@ public class AuthController implements AuthControllerDocs {
     @PostMapping("/kakao")
     public KakaoLoginResponse loginWithKakao(@Valid @RequestBody KakaoLoginRequest request) {
         return authService.loginWithKakao(request.kakaoAccessToken());
+    }
+
+    @Override
+    @PostMapping("/apple")
+    public KakaoLoginResponse loginWithApple(@Valid @RequestBody AppleLoginRequest request) {
+        return authService.loginWithApple(request);
     }
 
     @Override

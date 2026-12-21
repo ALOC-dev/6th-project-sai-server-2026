@@ -39,6 +39,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
                                 "/api/v1/auth/kakao",
+                                "/api/v1/auth/apple",
                                 "/api/v1/auth/refresh",
                                 "/ws/**",
                                 "/swagger-ui/**",

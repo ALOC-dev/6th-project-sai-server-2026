@@ -1,5 +1,10 @@
 package com.aloc.sai.auth;
 
+import com.aloc.sai.auth.apple.AppleClient;
+import com.aloc.sai.auth.apple.AppleIdentity;
+import com.aloc.sai.auth.apple.AppleTokenCipher;
+import com.aloc.sai.auth.apple.AppleTokens;
+import com.aloc.sai.auth.dto.AppleLoginRequest;
 import com.aloc.sai.auth.dto.KakaoLoginResponse;
 import com.aloc.sai.auth.dto.TokenRefreshResponse;
 import com.aloc.sai.auth.kakao.KakaoClient;
@@ -7,10 +12,11 @@ import com.aloc.sai.auth.kakao.KakaoUserInfo;
 import com.aloc.sai.common.exception.ApiException;
 import com.aloc.sai.notification.UserDeviceService;
 import com.aloc.sai.security.JwtTokenProvider;
+import com.aloc.sai.user.AuthProvider;
 import com.aloc.sai.user.User;
 import com.aloc.sai.user.UserRepository;
 import com.aloc.sai.user.UserService;
-import com.aloc.sai.user.dto.KakaoUserResult;
+import com.aloc.sai.user.dto.SocialUserResult;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -30,11 +36,30 @@ public class AuthService {
     private final RefreshTokenRepository refreshTokenRepository;
     private final JwtTokenProvider jwtTokenProvider;
     private final UserDeviceService userDeviceService;
+    private final AppleClient appleClient;
+    private final AppleTokenCipher appleTokenCipher;
 
     public KakaoLoginResponse loginWithKakao(String kakaoAccessToken) {
         KakaoUserInfo kakaoUser = kakaoClient.getUserInfo(kakaoAccessToken);
-        KakaoUserResult result = userService.findOrRegisterKakaoUser(
+        SocialUserResult result = userService.findOrRegisterKakaoUser(
                 kakaoUser.kakaoId(), kakaoUser.nickname(), kakaoUser.profileImageUrl());
+
+        return issueTokens(result.user(), result.newUser());
+    }
+
+    // 애플 API 호출(토큰 검증·인가 코드 교환)은 DB 커넥션을 잡지 않도록 트랜잭션 밖에서 먼저 한다.
+    // 인가 코드 교환에 실패하면 로그인도 실패시켜, 모든 애플 사용자에게 탈퇴 때 revoke할 토큰이 있도록 한다.
+    public KakaoLoginResponse loginWithApple(AppleLoginRequest request) {
+        AppleIdentity identity = appleClient.verify(request.identityToken());
+        AppleTokens appleTokens = appleClient.exchange(request.authorizationCode());
+        if (!identity.sub().equals(appleTokens.sub())) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "유효하지 않은 애플 토큰입니다.");
+        }
+
+        SocialUserResult result = userService.findOrRegisterSocialUser(
+                AuthProvider.APPLE, identity.sub(), request.fullName(), null);
+        userService.replaceAppleRefreshToken(
+                result.user().getUserId(), appleTokenCipher.encrypt(appleTokens.refreshToken()));
 
         return issueTokens(result.user(), result.newUser());
     }
