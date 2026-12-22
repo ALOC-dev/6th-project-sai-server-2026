@@ -8,10 +8,15 @@ APP_DIR="${APP_DIR:-/opt/sai}"
 JAR_URI="s3://sai-images-44278/deploy/sai.jar"
 HEALTH_URL="http://localhost:8080/actuator/health"
 
+is_healthy() {
+  curl -fs -m 3 -o /dev/null "$HEALTH_URL"
+}
+
 # 최대 약 2분 동안 기다린다(평소 기동 약 20초).
+# 뜨자마자 죽는 버전을 성공으로 보지 않게, 통과하면 10초 뒤 한 번 더 확인한다.
 wait_healthy() {
   for _ in $(seq 1 40); do
-    if curl -fs -m 3 -o /dev/null "$HEALTH_URL"; then
+    if is_healthy && sleep 10 && is_healthy; then
       return 0
     fi
     sleep 3
