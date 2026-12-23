@@ -63,7 +63,7 @@ class FriendSearchTest {
     void setUp() throws Exception {
         cleanUp();
         given(kakaoClient.getUserInfo("user-a")).willReturn(new KakaoUserInfo(1L, "가영", null));
-        given(kakaoClient.getUserInfo("user-b")).willReturn(new KakaoUserInfo(2L, "나연", null));
+        given(kakaoClient.getUserInfo("user-b")).willReturn(new KakaoUserInfo(2L, "나연", "https://img.example.com/b.png"));
 
         tokenA = login("user-a");
         tokenB = login("user-b");
@@ -87,6 +87,7 @@ class FriendSearchTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(userB.getUserId()))
                 .andExpect(jsonPath("$.nickname").value(userB.getNickname()))
+                .andExpect(jsonPath("$.profileImageUrl").value("https://img.example.com/b.png"))
                 .andExpect(jsonPath("$.friendshipStatus").value("NONE"))
                 .andExpect(jsonPath("$.friendRequestId").value(nullValue()));
     }
@@ -147,6 +148,7 @@ class FriendSearchTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.userId").value(userB.getUserId()))
                 .andExpect(jsonPath("$.nickname").value(userB.getNickname()))
+                .andExpect(jsonPath("$.profileImageUrl").value("https://img.example.com/b.png"))
                 .andExpect(jsonPath("$.friendshipStatus").value("REQUEST_RECEIVED"))
                 .andExpect(jsonPath("$.friendRequestId").value(requestId));
     }

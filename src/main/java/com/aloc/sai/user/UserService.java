@@ -3,6 +3,7 @@ package com.aloc.sai.user;
 import com.aloc.sai.auth.RefreshTokenRepository;
 import com.aloc.sai.auth.apple.AppleTokenRevoker;
 import com.aloc.sai.common.exception.ApiException;
+import com.aloc.sai.user.dto.DepartmentListResponse;
 import com.aloc.sai.user.dto.SocialUserResult;
 import com.aloc.sai.user.dto.NicknameCheckResponse;
 import com.aloc.sai.user.dto.UserProfileResponse;
@@ -24,12 +25,17 @@ import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
 public class UserService {
-    private static final int NICKNAME_MAX_LENGTH = 20;
+    private static final int NICKNAME_MAX_LENGTH = 10;
     private static final int NICKNAME_SUFFIX_LENGTH = 4;
+    // 완성형 한글, 영문, 숫자만 허용한다. 공백·특수문자·이모지·자음이나 모음만 쓴 글자는 안 된다.
+    private static final Pattern NICKNAME_PATTERN = Pattern.compile("[가-힣a-zA-Z0-9]{2," + NICKNAME_MAX_LENGTH + "}");
+    private static final Pattern STUDENT_ID_PATTERN = Pattern.compile("[0-9]{10}");
+    private static final Pattern NICKNAME_DISALLOWED = Pattern.compile("[^가-힣a-zA-Z0-9]");
     private static final String DEFAULT_NICKNAME_NAME = "사이";
     private static final String FRIEND_CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     private static final int FRIEND_CODE_LENGTH = 8;
@@ -82,6 +88,11 @@ public class UserService {
         findUser(userId).replaceAppleRefreshToken(encryptedAppleRefreshToken);
     }
 
+    // DB를 쓰지 않으므로 트랜잭션이 필요 없다.
+    public DepartmentListResponse getDepartments() {
+        return new DepartmentListResponse(Departments.NAMES);
+    }
+
     @Transactional(readOnly = true)
     public UserProfileResponse getProfile(Long userId) {
         return UserProfileResponse.from(findUser(userId));
@@ -104,10 +115,10 @@ public class UserService {
             changeNickname(user, request.nickname());
         }
         if (request.studentId() != null) {
-            user.updateStudentId(request.studentId());
+            changeStudentId(user, request.studentId());
         }
         if (request.department() != null) {
-            user.updateDepartment(request.department().strip());
+            changeDepartment(user, request.department().strip());
         }
         if (request.statusMessage() != null) {
             user.updateStatusMessage(normalizeStatusMessage(request.statusMessage()));
@@ -127,8 +138,9 @@ public class UserService {
 
     @Transactional(readOnly = true)
     public NicknameCheckResponse checkNickname(Long userId, String requestedNickname) {
-        String nickname = normalizeNickname(requestedNickname);
-        return new NicknameCheckResponse(nickname, isNicknameAvailable(findUser(userId), nickname));
+        User user = findUser(userId);
+        String nickname = normalizeNickname(user, requestedNickname);
+        return new NicknameCheckResponse(nickname, isNicknameAvailable(user, nickname));
     }
 
     // 사용자를 참조하는 데이터는 각 도메인이 UserWithdrawEvent 리스너로 정리한다.
@@ -241,7 +253,7 @@ public class UserService {
     }
 
     private void changeNickname(User user, String requestedNickname) {
-        String nickname = normalizeNickname(requestedNickname);
+        String nickname = normalizeNickname(user, requestedNickname);
         if (!isNicknameAvailable(user, nickname)) {
             throw new ApiException(HttpStatus.CONFLICT, "이미 사용 중인 닉네임입니다.");
         }
@@ -249,12 +261,28 @@ public class UserService {
         user.updateNickname(nickname);
     }
 
-    // 중복 확인과 회원정보 수정이 같은 규칙을 쓰도록 공백 제거와 길이 검사를 한 곳에서 한다.
-    private String normalizeNickname(String requestedNickname) {
+    // 10자리로 제한하기 전에 저장한 학번도 그대로 보낼 수 있도록 본인의 현재 학번은 형식을 검사하지 않는다.
+    private void changeStudentId(User user, String studentId) {
+        if (!studentId.equals(user.getStudentId()) && !STUDENT_ID_PATTERN.matcher(studentId).matches()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "학번은 숫자 10자리여야 합니다.");
+        }
+        user.updateStudentId(studentId);
+    }
+
+    // 목록이 생기거나 바뀌기 전에 저장한 학과도 그대로 보낼 수 있도록 본인의 현재 학과는 목록을 검사하지 않는다.
+    private void changeDepartment(User user, String department) {
+        if (!department.equals(user.getDepartment()) && !Departments.NAMES.contains(department)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "목록에 있는 학과를 선택해 주세요.");
+        }
+        user.updateDepartment(department);
+    }
+
+    // 중복 확인과 회원정보 수정이 같은 규칙을 쓰도록 공백 제거와 형식 검사를 한 곳에서 한다.
+    // 규칙이 바뀌기 전에 만든 닉네임도 그대로 보낼 수 있도록 본인의 현재 닉네임은 형식을 검사하지 않는다.
+    private String normalizeNickname(User user, String requestedNickname) {
         String nickname = requestedNickname == null ? "" : requestedNickname.strip();
-        int length = length(nickname);
-        if (length < 1 || length > NICKNAME_MAX_LENGTH) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "닉네임은 1자 이상 20자 이하여야 합니다.");
+        if (!nickname.equals(user.getNickname()) && !NICKNAME_PATTERN.matcher(nickname).matches()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "닉네임은 2~10자의 한글, 영문, 숫자만 사용할 수 있습니다.");
         }
         return nickname;
     }
@@ -284,19 +312,15 @@ public class UserService {
                 "닉네임을 생성하지 못했습니다.");
     }
 
-    // 이모지가 잘리지 않도록 코드 포인트 기준으로 자른다.
+    // 자동 생성 닉네임도 닉네임 규칙을 지키도록 허용하지 않는 글자를 빼고, 숫자를 붙일 자리를 남겨 자른다.
     private String normalizeName(String kakaoName) {
-        String name = kakaoName == null ? "" : kakaoName.strip();
+        String name = kakaoName == null ? "" : NICKNAME_DISALLOWED.matcher(kakaoName).replaceAll("");
         if (name.isEmpty()) {
             return DEFAULT_NICKNAME_NAME;
         }
 
         int maxLength = NICKNAME_MAX_LENGTH - NICKNAME_SUFFIX_LENGTH;
-        if (length(name) <= maxLength) {
-            return name;
-        }
-
-        return name.substring(0, name.offsetByCodePoints(0, maxLength)).strip();
+        return name.length() <= maxLength ? name : name.substring(0, maxLength);
     }
 
     // 글자 수는 코드 포인트 기준으로 센다. 이모지 하나를 한 글자로 보기 위해서다.

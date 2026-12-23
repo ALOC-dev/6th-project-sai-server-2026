@@ -392,6 +392,44 @@ class TimetableTest {
     }
 
     @Test
+    void clearBuilding을_보내면_건물만_지운다() throws Exception {
+        Long itemId = createdItemId(addWithBuilding());
+
+        update(token, itemId, "{\"clearBuilding\": true}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.building").value(nullValue()))
+                .andExpect(jsonPath("$.room").value("301호"));
+    }
+
+    @Test
+    void clearBuilding이_없거나_false면_건물을_유지한다() throws Exception {
+        Long itemId = createdItemId(addWithBuilding());
+
+        update(token, itemId, "{\"room\": \"405호\", \"buildingId\": null}")
+                .andExpect(jsonPath("$.building.buildingName").value("공학관"));
+        update(token, itemId, "{\"room\": \"406호\", \"clearBuilding\": false}")
+                .andExpect(jsonPath("$.building.buildingName").value("공학관"));
+        update(token, itemId, "{\"clearBuilding\": false}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 건물_변경과_삭제를_함께_보내면_400() throws Exception {
+        Long itemId = createdItemId(addWithBuilding());
+
+        update(token, itemId, "{\"buildingId\": %d, \"clearBuilding\": true}".formatted(engineering.getBuildingId()))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("건물 변경과 건물 삭제를 함께 요청할 수 없습니다."));
+    }
+
+    @Test
+    void 수정_요청_스웨거_스키마에_검사용_메서드가_나오지_않는다() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.components.schemas.TimetableItemUpdateRequest.properties.clearBuilding").exists())
+                .andExpect(jsonPath("$.components.schemas.TimetableItemUpdateRequest.properties.empty").doesNotExist());
+    }
+
+    @Test
     void 자기_자신과는_겹쳐도_되고_다른_수업과_겹치면_409() throws Exception {
         Long itemId = createdItemId(addManual(token, "MON", "09:00", "10:15", "자료구조"));
         addManual(token, "MON", "11:00", "12:00", "운영체제").andExpect(status().isCreated());
@@ -531,6 +569,13 @@ class TimetableTest {
                 {"academicYear": %d, "semester": "%s", "courseName": "%s", "dayOfWeek": "%s",
                  "startTime": "%s", "endTime": "%s"}
                 """.formatted(term.academicYear(), term.semester(), name, day, start, end));
+    }
+
+    private ResultActions addWithBuilding() throws Exception {
+        return add(token, """
+                {"academicYear": %d, "semester": "%s", "courseName": "스터디", "dayOfWeek": "MON",
+                 "startTime": "09:00", "endTime": "10:00", "buildingId": %d, "room": "301호"}
+                """.formatted(CURRENT.academicYear(), CURRENT.semester(), engineering.getBuildingId()));
     }
 
     private ResultActions add(String accessToken, String body) throws Exception {

@@ -6,10 +6,12 @@ import com.aloc.sai.user.User;
 public record FriendSearchResponse(
         Long userId,
         String nickname,
+        String profileImageUrl,
         FriendshipStatus friendshipStatus,
         Long friendRequestId
 ) {
     public static FriendSearchResponse of(User user, FriendshipStatus friendshipStatus, Long friendRequestId) {
-        return new FriendSearchResponse(user.getUserId(), user.getNickname(), friendshipStatus, friendRequestId);
+        return new FriendSearchResponse(user.getUserId(), user.getNickname(), user.getProfileImageUrl(),
+                friendshipStatus, friendRequestId);
     }
 }

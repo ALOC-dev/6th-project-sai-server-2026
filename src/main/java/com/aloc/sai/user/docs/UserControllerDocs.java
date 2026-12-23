@@ -37,14 +37,14 @@ public interface UserControllerDocs {
 
     @Operation(summary = "닉네임 중복 확인",
             description = "초기 설정·회원정보 수정 화면에서 닉네임 사용 가능 여부를 확인합니다. "
-                    + "앞뒤 공백을 제거한 뒤 1~20자(이모지 한 개를 한 글자로 셈)인지 검사하며, 본인의 현재 닉네임은 사용 가능으로 봅니다. "
+                    + "앞뒤 공백을 제거한 뒤 2~10자의 한글·영문·숫자인지 검사하며, 본인의 현재 닉네임은 사용 가능으로 봅니다. "
                     + "응답의 nickname은 공백을 제거한 값입니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "확인 성공 (available로 사용 가능 여부 반환)"),
-            @ApiResponse(responseCode = "400", description = "닉네임이 비었거나 20자 초과",
+            @ApiResponse(responseCode = "400", description = "닉네임이 비었거나 형식에 맞지 않음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = """
-                                    {"success": false, "message": "닉네임은 1자 이상 20자 이하여야 합니다.", "code": 400}"""))),
+                                    {"success": false, "message": "닉네임은 2~10자의 한글, 영문, 숫자만 사용할 수 있습니다.", "code": 400}"""))),
             @ApiResponse(responseCode = "401", description = "인증 실패",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = UNAUTHORIZED_EXAMPLE))),
@@ -59,7 +59,7 @@ public interface UserControllerDocs {
 
     @Operation(summary = "회원정보 수정 (초기 설정 포함)",
             description = "가입 직후 초기 설정(학번·학과 등록)과 마이페이지 수정을 함께 처리합니다. 보낸 필드만 수정합니다. "
-                    + "초기 설정 전(profileCompleted=false)에는 학번과 학과를 함께 보내야 합니다. "
+                    + "초기 설정 전(profileCompleted=false)에는 학번과 학과를 함께 보내야 합니다. 학번은 숫자 10자리, 학과는 학과 목록 조회의 값이어야 합니다. "
                     + "상태 메시지를 빈 문자열로 보내면 지웁니다. 마케팅 수신 동의 값이 바뀌면 동의 일시가 갱신됩니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공 (수정 후 프로필 반환)"),
@@ -70,12 +70,14 @@ public interface UserControllerDocs {
                                             {"success": false, "message": "수정할 항목이 없습니다.", "code": 400}"""),
                                     @ExampleObject(name = "초기 설정 필수값 누락", value = """
                                             {"success": false, "message": "초기 설정에는 학번과 학과가 모두 필요합니다.", "code": 400}"""),
-                                    @ExampleObject(name = "닉네임 길이", value = """
-                                            {"success": false, "message": "닉네임은 1자 이상 20자 이하여야 합니다.", "code": 400}"""),
+                                    @ExampleObject(name = "닉네임 형식", value = """
+                                            {"success": false, "message": "닉네임은 2~10자의 한글, 영문, 숫자만 사용할 수 있습니다.", "code": 400}"""),
                                     @ExampleObject(name = "학번 형식", value = """
-                                            {"success": false, "message": "학번은 숫자만 입력할 수 있습니다.", "code": 400}"""),
+                                            {"success": false, "message": "학번은 숫자 10자리여야 합니다.", "code": 400}"""),
                                     @ExampleObject(name = "학과 누락", value = """
                                             {"success": false, "message": "학과를 입력해 주세요.", "code": 400}"""),
+                                    @ExampleObject(name = "목록에 없는 학과", value = """
+                                            {"success": false, "message": "목록에 있는 학과를 선택해 주세요.", "code": 400}"""),
                                     @ExampleObject(name = "상태 메시지 길이", value = """
                                             {"success": false, "message": "상태 메시지는 50자 이하여야 합니다.", "code": 400}""")
                             })),
