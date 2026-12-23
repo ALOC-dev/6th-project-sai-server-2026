@@ -163,10 +163,10 @@ public interface TimetableControllerDocs {
     );
 
     @Operation(summary = "시간표 수업 수정",
-            description = "보낸 필드만 수정합니다. room을 빈 문자열로 보내면 지웁니다. 학교 과목에서 만든 수업도 시간·강의실을 고칠 수 있고, 과목 연결(courseId)은 유지됩니다.")
+            description = "보낸 필드만 수정합니다. room을 빈 문자열로 보내면 지웁니다. 건물을 지우려면 clearBuilding을 true로 보내며, buildingId와 함께 보낼 수 없습니다. 학교 과목에서 만든 수업도 시간·강의실을 고칠 수 있고, 과목 연결(courseId)은 유지됩니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공"),
-            @ApiResponse(responseCode = "400", description = "수정할 항목 없음, 시작 ≥ 종료, 길이 초과, enum 값 오류",
+            @ApiResponse(responseCode = "400", description = "수정할 항목 없음, buildingId와 clearBuilding 동시 요청, 시작 ≥ 종료, 길이 초과, enum 값 오류",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class),
                             examples = @ExampleObject(value = """
                                     {"success": false, "message": "시작 시간은 종료 시간보다 빨라야 합니다.", "code": 400}"""))),

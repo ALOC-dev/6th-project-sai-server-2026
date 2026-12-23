@@ -161,6 +161,9 @@ public class TimetableService {
         if (request.isEmpty()) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "수정할 항목이 없습니다.");
         }
+        if (request.clearsBuilding() && request.buildingId() != null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "건물 변경과 건물 삭제를 함께 요청할 수 없습니다.");
+        }
         userService.getUserForUpdate(userId);
         TimetableItem item = findMyItem(userId, timetableItemId);
 
@@ -177,6 +180,8 @@ public class TimetableService {
         }
         if (request.buildingId() != null) {
             item.changeBuilding(findBuilding(request.buildingId()));
+        } else if (request.clearsBuilding()) {
+            item.changeBuilding(null);
         }
         if (request.room() != null) {
             item.changeRoom(normalizeRoom(request.room()));
