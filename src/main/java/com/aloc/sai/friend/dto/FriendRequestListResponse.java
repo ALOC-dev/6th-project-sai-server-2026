@@ -36,9 +36,9 @@ public record FriendRequestListResponse(
         }
     }
 
-    public record FriendRequestUser(Long userId, String nickname) {
+    public record FriendRequestUser(Long userId, String nickname, String profileImageUrl) {
         static FriendRequestUser from(User user) {
-            return new FriendRequestUser(user.getUserId(), user.getNickname());
+            return new FriendRequestUser(user.getUserId(), user.getNickname(), user.getProfileImageUrl());
         }
     }
 }

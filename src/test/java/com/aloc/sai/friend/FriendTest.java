@@ -82,7 +82,7 @@ class FriendTest {
     void setUp() throws Exception {
         cleanUp();
         given(kakaoClient.getUserInfo("user-a")).willReturn(new KakaoUserInfo(1L, "가영", null));
-        given(kakaoClient.getUserInfo("user-b")).willReturn(new KakaoUserInfo(2L, "나연", null));
+        given(kakaoClient.getUserInfo("user-b")).willReturn(new KakaoUserInfo(2L, "나연", "https://img.example.com/b.png"));
         given(kakaoClient.getUserInfo("user-c")).willReturn(new KakaoUserInfo(3L, "다현", null));
 
         tokenA = login("user-a");
@@ -129,6 +129,7 @@ class FriendTest {
                 .andExpect(jsonPath("$.friends.length()").value(1))
                 .andExpect(jsonPath("$.friends[0].friendId").value(idB))
                 .andExpect(jsonPath("$.friends[0].nickname").isNotEmpty())
+                .andExpect(jsonPath("$.friends[0].profileImageUrl").value("https://img.example.com/b.png"))
                 .andExpect(jsonPath("$.friends[0].todayClasses.length()").value(0));
         friends(tokenB)
                 .andExpect(jsonPath("$.friends.length()").value(1))
@@ -172,10 +173,12 @@ class FriendTest {
                 .andExpect(jsonPath("$.received[0].friendRequestId").value(fromB))
                 .andExpect(jsonPath("$.received[0].user.userId").value(idB))
                 .andExpect(jsonPath("$.received[0].user.nickname").isNotEmpty())
+                .andExpect(jsonPath("$.received[0].user.profileImageUrl").value("https://img.example.com/b.png"))
                 .andExpect(jsonPath("$.received[0].requestStatus").value("PENDING"))
                 .andExpect(jsonPath("$.sent.length()").value(1))
                 .andExpect(jsonPath("$.sent[0].friendRequestId").value(toC))
-                .andExpect(jsonPath("$.sent[0].user.userId").value(idC));
+                .andExpect(jsonPath("$.sent[0].user.userId").value(idC))
+                .andExpect(jsonPath("$.sent[0].user.profileImageUrl").isEmpty());
 
         mockMvc.perform(get("/api/v1/friend-requests").header("Authorization", bearer(tokenC)))
                 .andExpect(jsonPath("$.received.length()").value(1))

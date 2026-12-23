@@ -13,10 +13,12 @@ public record FriendListResponse(List<FriendItem> friends) {
             Long friendId,
             Long friendshipId,
             String nickname,
+            String profileImageUrl,
             List<ClassTime> todayClasses
     ) {
         public static FriendItem of(User friend, Long friendshipId, List<ClassTime> todayClasses) {
-            return new FriendItem(friend.getUserId(), friendshipId, friend.getNickname(), todayClasses);
+            return new FriendItem(friend.getUserId(), friendshipId, friend.getNickname(),
+                    friend.getProfileImageUrl(), todayClasses);
         }
     }
 
