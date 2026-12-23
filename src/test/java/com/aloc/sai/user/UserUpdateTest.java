@@ -135,10 +135,40 @@ class UserUpdateTest {
 
         update(token, "{}").andExpect(status().isBadRequest());
         update(token, "{\"nickname\":\"   \"}").andExpect(status().isBadRequest());
-        update(token, "{\"nickname\":\"" + "가".repeat(21) + "\"}").andExpect(status().isBadRequest());
+        update(token, "{\"nickname\":\"" + "가".repeat(11) + "\"}").andExpect(status().isBadRequest());
+        update(token, "{\"nickname\":\"공강러!\"}").andExpect(status().isBadRequest());
+        update(token, "{\"studentId\":\"202392000\"}").andExpect(status().isBadRequest());
+        update(token, "{\"studentId\":\"20239200011\"}").andExpect(status().isBadRequest());
         update(token, "{\"studentId\":\"2023-92\"}").andExpect(status().isBadRequest());
         update(token, "{\"department\":\"  \"}").andExpect(status().isBadRequest());
         update(token, "{\"statusMessage\":\"" + "가".repeat(51) + "\"}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 목록에_없는_학과면_400을_반환한다() throws Exception {
+        String token = login("user-1");
+
+        update(token, "{\"studentId\":\"2023920001\",\"department\":\"없는학과\"}")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("목록에 있는 학과를 선택해 주세요."));
+        assertThat(userRepository.findByKakaoId(1L).orElseThrow().getStudentId()).isNull();
+
+        update(token, "{\"studentId\":\"2023920001\",\"department\":\" 기타 \"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.department").value("기타"));
+    }
+
+    @Test
+    void 목록에_없어도_본인의_현재_학과는_그대로_보낼_수_있다() throws Exception {
+        String token = login("user-1");
+        User user = userRepository.findByKakaoId(1L).orElseThrow();
+        user.updateStudentId("2023920001");
+        user.updateDepartment("예전학과");
+        userRepository.save(user);
+
+        update(token, "{\"department\":\"예전학과\",\"statusMessage\":\"안녕\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.department").value("예전학과"));
     }
 
     @Test

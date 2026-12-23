@@ -8,8 +8,7 @@ import jakarta.validation.constraints.Size;
 public record UserUpdateRequest(
         String nickname,
 
-        @Pattern(regexp = "^[0-9]+$", message = "학번은 숫자만 입력할 수 있습니다.")
-        @Size(max = 20, message = "학번은 20자 이하여야 합니다.")
+        @Pattern(regexp = "[0-9]{10}", message = "학번은 숫자 10자리여야 합니다.")
         String studentId,
 
         @Pattern(regexp = "(?s).*\\S.*", message = "학과를 입력해 주세요.")

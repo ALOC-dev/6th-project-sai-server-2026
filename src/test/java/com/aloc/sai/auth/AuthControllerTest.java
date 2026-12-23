@@ -114,12 +114,21 @@ class AuthControllerTest {
     }
 
     @Test
-    void 카카오_이름이_없거나_길어도_닉네임을_20자_이내로_만든다() throws Exception {
+    void 카카오_이름이_없거나_길어도_닉네임을_10자_이내로_만든다() throws Exception {
         given(kakaoClient.getUserInfo("no-name")).willReturn(new KakaoUserInfo(1L, null, null));
         given(kakaoClient.getUserInfo("long-name")).willReturn(new KakaoUserInfo(2L, "가".repeat(30), null));
 
         login("no-name").andExpect(jsonPath("$.user.nickname").value(matchesPattern("사이\\d{4}")));
-        login("long-name").andExpect(jsonPath("$.user.nickname").value(matchesPattern("가{16}\\d{4}")));
+        login("long-name").andExpect(jsonPath("$.user.nickname").value(matchesPattern("가{6}\\d{4}")));
+    }
+
+    @Test
+    void 카카오_이름의_특수문자와_이모지는_빼고_닉네임을_만든다() throws Exception {
+        given(kakaoClient.getUserInfo("symbols")).willReturn(new KakaoUserInfo(1L, "지 윤_😀Kim!", null));
+        given(kakaoClient.getUserInfo("only-symbols")).willReturn(new KakaoUserInfo(2L, "♡😀 ㅎㅎ", null));
+
+        login("symbols").andExpect(jsonPath("$.user.nickname").value(matchesPattern("지윤Kim\\d{4}")));
+        login("only-symbols").andExpect(jsonPath("$.user.nickname").value(matchesPattern("사이\\d{4}")));
     }
 
     @Test
