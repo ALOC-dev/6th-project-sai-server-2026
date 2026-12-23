@@ -59,7 +59,7 @@ public interface UserControllerDocs {
 
     @Operation(summary = "회원정보 수정 (초기 설정 포함)",
             description = "가입 직후 초기 설정(학번·학과 등록)과 마이페이지 수정을 함께 처리합니다. 보낸 필드만 수정합니다. "
-                    + "초기 설정 전(profileCompleted=false)에는 학번과 학과를 함께 보내야 합니다. 학과는 학과 목록 조회의 값이어야 합니다. "
+                    + "초기 설정 전(profileCompleted=false)에는 학번과 학과를 함께 보내야 합니다. 학번은 숫자 10자리, 학과는 학과 목록 조회의 값이어야 합니다. "
                     + "상태 메시지를 빈 문자열로 보내면 지웁니다. 마케팅 수신 동의 값이 바뀌면 동의 일시가 갱신됩니다.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "수정 성공 (수정 후 프로필 반환)"),

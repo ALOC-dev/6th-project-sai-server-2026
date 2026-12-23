@@ -159,15 +159,16 @@ class UserUpdateTest {
     }
 
     @Test
-    void 목록에_없어도_본인의_현재_학과는_그대로_보낼_수_있다() throws Exception {
+    void 새_규칙에_맞지_않아도_본인의_현재_학번과_학과는_그대로_보낼_수_있다() throws Exception {
         String token = login("user-1");
         User user = userRepository.findByKakaoId(1L).orElseThrow();
-        user.updateStudentId("2023920001");
+        user.updateStudentId("20231234");
         user.updateDepartment("예전학과");
         userRepository.save(user);
 
-        update(token, "{\"department\":\"예전학과\",\"statusMessage\":\"안녕\"}")
+        update(token, "{\"studentId\":\"20231234\",\"department\":\"예전학과\",\"statusMessage\":\"안녕\"}")
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.studentId").value("20231234"))
                 .andExpect(jsonPath("$.department").value("예전학과"));
     }
 

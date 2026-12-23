@@ -34,6 +34,7 @@ public class UserService {
     private static final int NICKNAME_SUFFIX_LENGTH = 4;
     // 완성형 한글, 영문, 숫자만 허용한다. 공백·특수문자·이모지·자음이나 모음만 쓴 글자는 안 된다.
     private static final Pattern NICKNAME_PATTERN = Pattern.compile("[가-힣a-zA-Z0-9]{2," + NICKNAME_MAX_LENGTH + "}");
+    private static final Pattern STUDENT_ID_PATTERN = Pattern.compile("[0-9]{10}");
     private static final Pattern NICKNAME_DISALLOWED = Pattern.compile("[^가-힣a-zA-Z0-9]");
     private static final String DEFAULT_NICKNAME_NAME = "사이";
     private static final String FRIEND_CODE_CHARACTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
@@ -114,7 +115,7 @@ public class UserService {
             changeNickname(user, request.nickname());
         }
         if (request.studentId() != null) {
-            user.updateStudentId(request.studentId());
+            changeStudentId(user, request.studentId());
         }
         if (request.department() != null) {
             changeDepartment(user, request.department().strip());
@@ -258,6 +259,14 @@ public class UserService {
         }
 
         user.updateNickname(nickname);
+    }
+
+    // 10자리로 제한하기 전에 저장한 학번도 그대로 보낼 수 있도록 본인의 현재 학번은 형식을 검사하지 않는다.
+    private void changeStudentId(User user, String studentId) {
+        if (!studentId.equals(user.getStudentId()) && !STUDENT_ID_PATTERN.matcher(studentId).matches()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "학번은 숫자 10자리여야 합니다.");
+        }
+        user.updateStudentId(studentId);
     }
 
     // 목록이 생기거나 바뀌기 전에 저장한 학과도 그대로 보낼 수 있도록 본인의 현재 학과는 목록을 검사하지 않는다.
